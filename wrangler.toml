@@ -8,7 +8,7 @@ compatibility_flags = ["python_workers", "disable_python_external_sdk"]
 [[d1_databases]]
 binding = "DB"
 database_name = "mantenciones-db"
-database_id = "PEGA-AQUI-EL-ID-DE-TU-BASE-D1"
+database_id = "ae761f2b-6d7e-487b-9780-500e551467c9"
 
 # Límite de peticiones por IP: 20 cada 10 segundos. Si se supera, la API responde 429.
 [[ratelimits]]
