@@ -1,0 +1,21 @@
+# Configuración de Cloudflare Workers para la API (Python).
+name = "solemne3-api-mantenciones"   # debe ser IGUAL al nombre del proyecto en Cloudflare
+main = "src/entry.py"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["python_workers", "disable_python_external_sdk"]
+
+# Base de datos D1 (SQLite). El id solo identifica la base: no es un secreto.
+[[d1_databases]]
+binding = "DB"
+database_name = "mantenciones-db"
+database_id = "PEGA-AQUI-EL-ID-DE-TU-BASE-D1"
+
+# Límite de peticiones por IP: 20 cada 10 segundos. Si se supera, la API responde 429.
+[[ratelimits]]
+name = "LIMITADOR"
+namespace_id = "3001"
+simple = { limit = 20, period = 10 }
+
+# Registro de errores en el panel de Cloudflare (los print del código).
+[observability]
+enabled = true
