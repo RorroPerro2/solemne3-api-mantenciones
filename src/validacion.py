@@ -1,146 +1,174 @@
-"""Validación de los datos que llegan a /vehiculos.
+# Validacion de los datos que recibe la API en /vehiculos
 
-Las reglas de cada campo están en la tabla CAMPOS: cambiar un límite es editar
-una línea, y la ruta / de la API describe los campos a partir de esta misma tabla.
-"""
-import re
 from datetime import date
 
-from reglas import miles
+CAMPOS_VALIDOS = [
+    "patente",
+    "modelo",
+    "tipo_cliente",
+    "fecha_mantencion",
+    "km_mantencion",
+    "km_mensual",
+    "intervalo_km",
+    "acepta_avisos",
+]
 
-# Patente chilena: formato actual ABCD12 o antiguo AB1234 (se guarda sin guiones).
-PATENTE = re.compile(r"^([A-Z]{4}\d{2}|[A-Z]{2}\d{4})$")
-FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+CAMPOS_OBLIGATORIOS = [
+    "patente",
+    "modelo",
+    "tipo_cliente",
+    "fecha_mantencion",
+    "km_mantencion",
+    "km_mensual",
+]
+
+TIPOS_CLIENTE = ["Particular", "Flota"]
+LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+DIGITOS = "0123456789"
 FECHA_MINIMA = date(2000, 1, 1)
 
-CAMPOS = {
-    "patente":          {"tipo": "patente",  "obligatorio": True},
-    "modelo":           {"tipo": "texto",    "obligatorio": True,  "min": 2, "max": 40},
-    "tipo_cliente":     {"tipo": "opcion",   "obligatorio": True,  "opciones": ("Particular", "Flota")},
-    "fecha_mantencion": {"tipo": "fecha",    "obligatorio": True},
-    "km_mantencion":    {"tipo": "entero",   "obligatorio": True,  "min": 0, "max": 999_999},
-    "km_mensual":       {"tipo": "entero",   "obligatorio": True,  "min": 100, "max": 10_000},
-    "intervalo_km":     {"tipo": "entero",   "obligatorio": False, "min": 5_000, "max": 30_000,
-                         "defecto": 10_000},
-    "acepta_avisos":    {"tipo": "booleano", "obligatorio": False, "defecto": False},
-}
 
-
-class DatoInvalido(Exception):
-    """Dato que no cumple las reglas. Su mensaje se muestra tal cual al cliente (400)."""
-
-
-def validar(datos, hoy, parcial=False):
-    """Revisa el cuerpo de un POST o PUT (parcial=False) o de un PATCH (parcial=True).
-
-    Devuelve un diccionario limpio (patente en mayúsculas, textos sin espacios
-    sobrantes). Si algo no cumple, lanza DatoInvalido con un mensaje claro.
-    """
-    if not isinstance(datos, dict):
-        raise DatoInvalido('El cuerpo debe ser un objeto JSON, por ejemplo {"km_mensual": 1500}')
-    if "id" in datos:
-        raise DatoInvalido("El id lo asigna la API: no se envía en el cuerpo")
-    desconocidos = [campo for campo in datos if campo not in CAMPOS]
-    if desconocidos:
-        raise DatoInvalido(f"Campos no reconocidos: {', '.join(desconocidos)}. "
-                           f"Campos válidos: {', '.join(CAMPOS)}")
-    if parcial and not datos:
-        raise DatoInvalido(f"Envíe al menos un campo para modificar: {', '.join(CAMPOS)}")
-    if not parcial:
-        faltan = [c for c, regla in CAMPOS.items() if regla["obligatorio"] and c not in datos]
-        if faltan:
-            raise DatoInvalido(f"Faltan campos obligatorios: {', '.join(faltan)}")
-
-    limpio = {campo: revisar_campo(campo, valor, hoy) for campo, valor in datos.items()}
-    if not parcial:
-        # POST y PUT describen el vehículo completo: lo que no viene toma su valor por defecto.
-        for campo, regla in CAMPOS.items():
-            limpio.setdefault(campo, regla.get("defecto"))
-    return limpio
-
-
-def revisar_campo(campo, valor, hoy):
-    regla = CAMPOS[campo]
-    tipo = regla["tipo"]
-
-    if tipo == "patente":
-        texto = valor.upper() if isinstance(valor, str) else ""
-        for separador in ("-", " ", ".", "·"):
-            texto = texto.replace(separador, "")
-        if not PATENTE.match(texto):
-            raise DatoInvalido("'patente' debe tener formato chileno: 4 letras y 2 números "
-                               "(ej. ABCD12) o 2 letras y 4 números (ej. AB1234)")
-        return texto
-
-    if tipo == "texto":
-        if not isinstance(valor, str) or not valor.isprintable():
-            raise DatoInvalido(f"'{campo}' debe ser un texto sin saltos de línea")
-        texto = " ".join(valor.split())
-        if not regla["min"] <= len(texto) <= regla["max"]:
-            raise DatoInvalido(f"'{campo}' debe tener entre {regla['min']} y {regla['max']} caracteres")
-        return texto
-
-    if tipo == "opcion":
-        for opcion in regla["opciones"]:
-            if isinstance(valor, str) and valor.strip().lower() == opcion.lower():
-                return opcion
-        raise DatoInvalido(f"'{campo}' debe ser uno de: {', '.join(regla['opciones'])}")
-
-    if tipo == "entero":
-        if isinstance(valor, bool) or not isinstance(valor, int):
-            raise DatoInvalido(f"'{campo}' debe ser un número entero, sin comillas ni decimales")
-        if not regla["min"] <= valor <= regla["max"]:
-            raise DatoInvalido(f"'{campo}' debe estar entre {miles(regla['min'])} y {miles(regla['max'])}")
-        return valor
-
-    if tipo == "booleano":
-        if not isinstance(valor, bool):
-            raise DatoInvalido(f"'{campo}' debe ser true o false")
-        return valor
-
-    if tipo == "fecha":
-        fecha = leer_fecha(valor)
-        if fecha is None:
-            raise DatoInvalido(f"'{campo}' debe ser una fecha con formato AAAA-MM-DD")
-        if not FECHA_MINIMA <= fecha <= hoy:
-            raise DatoInvalido(f"'{campo}' debe estar entre 2000-01-01 y hoy ({hoy.isoformat()})")
-        return fecha.isoformat()
-
-    raise ValueError(f"Tipo de campo sin regla: {tipo}")   # error de programación -> 500
-
-
-def leer_fecha(valor):
-    """'2026-11-27' -> date. Devuelve None si no es una fecha válida."""
-    if not isinstance(valor, str) or not FECHA.match(valor):
+def leer_fecha(texto):
+    """Convierte 'AAAA-MM-DD' a date, o devuelve None si no es valida."""
+    if not isinstance(texto, str) or len(texto) != 10:
+        return None
+    if texto[4] != "-" or texto[7] != "-":
         return None
     try:
-        return date.fromisoformat(valor)
-    except ValueError:   # por ejemplo 2026-02-30
+        return date.fromisoformat(texto)
+    except ValueError:
         return None
 
 
-def describir_campos():
-    """Reglas de cada campo en palabras, para mostrarlas en la ruta / de la API."""
-    descripcion = {}
-    for campo, regla in CAMPOS.items():
-        tipo = regla["tipo"]
-        if tipo == "patente":
-            texto = "texto: patente chilena ABCD12 o AB1234 (única)"
-        elif tipo == "texto":
-            texto = f"texto de {regla['min']} a {regla['max']} caracteres"
-        elif tipo == "opcion":
-            texto = f"categoría: {' o '.join(regla['opciones'])}"
-        elif tipo == "entero":
-            texto = f"número entero de {miles(regla['min'])} a {miles(regla['max'])}"
-        elif tipo == "fecha":
-            texto = "fecha AAAA-MM-DD, no futura"
-        else:
-            texto = "true o false"
-        if regla["obligatorio"]:
-            texto += " · obligatorio"
-        else:
-            valor = regla["defecto"]
-            valor = str(valor).lower() if isinstance(valor, bool) else miles(valor)
-            texto += f" · opcional (por defecto {valor})"
-        descripcion[campo] = texto
-    return descripcion
+def limpiar_patente(valor):
+    if not isinstance(valor, str):
+        return None
+    texto = valor.upper().replace("-", "").replace(" ", "").replace(".", "")
+    if len(texto) != 6:
+        return None
+
+    # Formato actual: 4 letras y 2 numeros (ABCD12)
+    formato_nuevo = (
+        all(c in LETRAS for c in texto[:4]) and all(c in DIGITOS for c in texto[4:])
+    )
+    # Formato antiguo: 2 letras y 4 numeros (AB1234)
+    formato_antiguo = (
+        all(c in LETRAS for c in texto[:2]) and all(c in DIGITOS for c in texto[2:])
+    )
+
+    if formato_nuevo or formato_antiguo:
+        return texto
+    return None
+
+
+def normalizar_tipo_cliente(valor):
+    if not isinstance(valor, str):
+        return None
+    texto = valor.strip().lower()
+    if texto == "particular":
+        return "Particular"
+    if texto == "flota":
+        return "Flota"
+    return None
+
+
+def validar_entero(valor, nombre, minimo, maximo):
+    if isinstance(valor, bool) or not isinstance(valor, int):
+        return None, f"'{nombre}' debe ser un número entero, sin comillas ni decimales"
+    if valor < minimo or valor > maximo:
+        min_txt = f"{minimo:,}".replace(",", ".")
+        max_txt = f"{maximo:,}".replace(",", ".")
+        return None, f"'{nombre}' debe estar entre {min_txt} y {max_txt}"
+    return valor, None
+
+
+def validar_vehiculo(datos, hoy, parcial=False):
+    """Valida el cuerpo JSON de POST/PUT (parcial=False) o PATCH (parcial=True).
+    Devuelve (datos_limpios, None) o (None, mensaje_error).
+    """
+    if not isinstance(datos, dict):
+        return None, 'El cuerpo debe ser un objeto JSON, por ejemplo {"km_mensual": 1500}'
+
+    if "id" in datos:
+        return None, "El id lo asigna la API, no se envía en el cuerpo"
+
+    desconocidos = []
+    for clave in datos:
+        if clave not in CAMPOS_VALIDOS:
+            desconocidos.append(clave)
+    if len(desconocidos) > 0:
+        return None, (
+            f"Campos no reconocidos: {', '.join(desconocidos)}. "
+            f"Campos válidos: {', '.join(CAMPOS_VALIDOS)}"
+        )
+
+    if parcial and len(datos) == 0:
+        return None, f"Envía al menos un campo para modificar: {', '.join(CAMPOS_VALIDOS)}"
+
+    if not parcial:
+        faltan = []
+        for campo in CAMPOS_OBLIGATORIOS:
+            if campo not in datos:
+                faltan.append(campo)
+        if len(faltan) > 0:
+            return None, f"Faltan campos obligatorios: {', '.join(faltan)}"
+
+    limpio = {}
+
+    if "patente" in datos:
+        pat = limpiar_patente(datos["patente"])
+        if pat is None:
+            return None, "'patente' debe tener formato chileno: ABCD12 o AB1234"
+        limpio["patente"] = pat
+
+    if "modelo" in datos:
+        val = datos["modelo"]
+        if not isinstance(val, str) or "\n" in val or "\r" in val:
+            return None, "'modelo' debe ser un texto sin saltos de línea"
+        modelo = " ".join(val.split())
+        if len(modelo) < 2 or len(modelo) > 40:
+            return None, "'modelo' debe tener entre 2 y 40 caracteres"
+        limpio["modelo"] = modelo
+
+    if "tipo_cliente" in datos:
+        tipo = normalizar_tipo_cliente(datos["tipo_cliente"])
+        if tipo is None:
+            return None, "'tipo_cliente' debe ser Particular o Flota"
+        limpio["tipo_cliente"] = tipo
+
+    if "fecha_mantencion" in datos:
+        fecha = leer_fecha(datos["fecha_mantencion"])
+        if fecha is None:
+            return None, "'fecha_mantencion' debe tener formato AAAA-MM-DD"
+        if fecha < FECHA_MINIMA or fecha > hoy:
+            return None, f"'fecha_mantencion' debe estar entre 2000-01-01 y hoy ({hoy.isoformat()})"
+        limpio["fecha_mantencion"] = fecha.isoformat()
+
+    if "km_mantencion" in datos:
+        num, err = validar_entero(datos["km_mantencion"], "km_mantencion", 0, 999999)
+        if err:
+            return None, err
+        limpio["km_mantencion"] = num
+
+    if "km_mensual" in datos:
+        num, err = validar_entero(datos["km_mensual"], "km_mensual", 100, 10000)
+        if err:
+            return None, err
+        limpio["km_mensual"] = num
+
+    if "intervalo_km" in datos:
+        num, err = validar_entero(datos["intervalo_km"], "intervalo_km", 5000, 30000)
+        if err:
+            return None, err
+        limpio["intervalo_km"] = num
+    elif not parcial:
+        limpio["intervalo_km"] = 10000
+
+    if "acepta_avisos" in datos:
+        if not isinstance(datos["acepta_avisos"], bool):
+            return None, "'acepta_avisos' debe ser true o false"
+        limpio["acepta_avisos"] = datos["acepta_avisos"]
+    elif not parcial:
+        limpio["acepta_avisos"] = False
+
+    return limpio, None
