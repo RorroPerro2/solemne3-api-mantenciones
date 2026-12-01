@@ -33,7 +33,7 @@ POST, PUT, PATCH y DELETE se prueban con los [ejemplos de uso](#ejemplos-de-uso)
 
 ## El problema
 
-**1. ¿Cuál es el problema?** La familia de Germán tiene un taller mecánico con varias sucursales (mantenciones, frenos, embrague, suspensión). Cuando un auto sale del taller, nadie le hace seguimiento: que vuelva a su próxima mantención depende de que el cliente se acuerde. Esto pasa todas las semanas:
+**1. ¿Cuál es el problema?** La familia de Germán tiene un taller mecánico (mantenciones, frenos, embrague, suspensión). Cuando un auto sale del taller, nadie le hace seguimiento: que vuelva a su próxima mantención depende de que el cliente se acuerde. Esto pasa todas las semanas:
 
 - llegan autos con la mantención pasada por miles de kilómetros, cuando ya hay una falla. Por ejemplo, pastillas de freno gastadas hasta el metal que dañan el disco: una reparación mucho más cara que la mantención a tiempo;
 - clientes que venían seguido dejan de aparecer y no se sabe si se fueron a otro taller;
