@@ -423,3 +423,7 @@ pruebas/test_reglas.py   Pruebas unitarias de reglas y validaciones
 pruebas/probar_api.py    Script con Python requests para probar la API publicada
 README.md                Documentacion del proyecto
 ```
+
+## Herramientas de apoyo
+
+La base de la API en Python sigue la estructura de la guía del curso adaptada al caso del taller familiar. Se utilizó asistencia de IA principalmente para armar el panel web opcional en HTML/JavaScript (`docs/index.html`) y como apoyo para revisar validaciones y sintaxis.
