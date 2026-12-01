@@ -21,6 +21,7 @@ URLs listas para abrir en el navegador:
 | Lista de clientes a avisar hoy | https://solemne3-api-mantenciones.germanmateo2004-3.workers.dev/recordatorios |
 | Resumen general del taller | https://solemne3-api-mantenciones.germanmateo2004-3.workers.dev/resumen |
 | Simular otra fecha | https://solemne3-api-mantenciones.germanmateo2004-3.workers.dev/recordatorios?fecha=2027-01-15 |
+| Panel web para probar la API (GitHub Pages) | https://rorroperro2.github.io/solemne3-api-mantenciones/ |
 
 Para probar `POST`, `PUT`, `PATCH` y `DELETE` se pueden usar los [ejemplos de uso](#ejemplos-de-uso) de más abajo. Todos los registros cargados son **ficticios** y no corresponden a personas ni autos reales.
 
@@ -222,7 +223,7 @@ $creado | ConvertTo-Json -Depth 5
 $id = $creado.id
 ```
 
-Respuesta `201` (incluye cabecera `Location: /vehiculos/9`):
+Respuesta `201` (incluye cabecera `Location: /vehiculos/9`; el número de `id` puede variar según los registros creados antes):
 
 ```json
 {
@@ -359,8 +360,9 @@ Con `curl` (Git Bash, macOS o Linux):
 API="https://solemne3-api-mantenciones.germanmateo2004-3.workers.dev"
 curl "$API/vehiculos?estado=vencida"
 curl -X POST "$API/vehiculos" -H "Content-Type: application/json" -d '{"patente":"KIAR10","modelo":"Kia Rio 2019","tipo_cliente":"Particular","fecha_mantencion":"2026-11-20","km_mantencion":45000,"km_mensual":1500,"acepta_avisos":true}'
-curl -X PATCH "$API/vehiculos/9" -H "Content-Type: application/json" -d '{"km_mensual":4500}'
-curl -X DELETE "$API/vehiculos/9"
+ID=9   # reemplazar por el id que devolvió el POST
+curl -X PATCH "$API/vehiculos/$ID" -H "Content-Type: application/json" -d '{"km_mensual":4500}'
+curl -X DELETE "$API/vehiculos/$ID"
 curl -i "$API/vehiculos/999"
 ```
 
@@ -406,7 +408,7 @@ python pruebas/probar_api.py
 
 ### Cliente web (GitHub Pages)
 
-El archivo `docs/index.html` es un cliente web estático que consume la API con `fetch`. Se puede publicar activando **Settings -> Pages** en la rama `main` y carpeta `/docs`.
+El archivo `docs/index.html` es un cliente web estático que consume la API con `fetch`. Está publicado con GitHub Pages (**Settings -> Pages**, rama `main`, carpeta `/docs`) en https://rorroperro2.github.io/solemne3-api-mantenciones/
 
 ### Estructura del repositorio
 
