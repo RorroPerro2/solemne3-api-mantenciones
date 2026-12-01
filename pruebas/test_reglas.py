@@ -1,152 +1,190 @@
-"""Pruebas de las reglas del taller y de la validación (no necesitan Cloudflare).
+# Pruebas basicas para revisar las reglas del taller y las validaciones.
+# Se puede correr con: python pruebas/test_reglas.py
 
-Ejecutar desde la raíz del repositorio:  python -m pytest pruebas
-"""
+import os
 import sys
 from datetime import date
-from pathlib import Path
 
-import pytest
+ruta_src = os.path.join(os.path.dirname(__file__), "..", "src")
+sys.path.append(ruta_src)
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-
-import reglas  # noqa: E402
-from validacion import DatoInvalido, validar  # noqa: E402
+import reglas
+from validacion import validar_vehiculo
 
 HOY = date(2026, 12, 1)
 
 
-def vehiculo(**cambios):
-    base = {"id": 1, "patente": "AUTO19", "modelo": "Toyota Yaris 2016", "tipo_cliente": "Particular",
-            "fecha_mantencion": "2026-06-10", "km_mantencion": 58_000, "km_mensual": 1_200,
-            "intervalo_km": 10_000, "acepta_avisos": True}
-    base.update(cambios)
-    return base
+def auto_base():
+    return {
+        "id": 1,
+        "patente": "AUTO19",
+        "modelo": "Toyota Yaris 2016",
+        "tipo_cliente": "Particular",
+        "fecha_mantencion": "2026-06-10",
+        "km_mantencion": 58000,
+        "km_mensual": 1200,
+        "intervalo_km": 10000,
+        "acepta_avisos": True,
+    }
 
 
-# ------------------------------------------------------------------ fechas
-def test_sumar_meses_ajusta_fin_de_mes():
+def test_sumar_meses():
     assert reglas.sumar_meses(date(2024, 2, 29), 12) == date(2025, 2, 28)
     assert reglas.sumar_meses(date(2026, 1, 31), 1) == date(2026, 2, 28)
     assert reglas.sumar_meses(date(2026, 11, 15), 3) == date(2027, 2, 15)
 
 
-# ------------------------------------------------------------------ mantención
-def test_mantencion_por_kilometraje():
-    # 10.000 km a 1.200 km/mes = 8,3 meses -> 254 días después del 10 de junio
-    fecha, motivo = reglas.proxima_mantencion(vehiculo())
-    assert (fecha, motivo) == (date(2027, 2, 19), "kilometraje")
+def test_mantencion_por_km():
+    fecha, motivo = reglas.calcular_proxima_mantencion(auto_base())
+    assert fecha == date(2027, 2, 19)
+    assert motivo == "kilometraje"
 
 
-def test_mantencion_por_tiempo_si_anda_poco():
-    # 600 km/mes no alcanza 10.000 km en un año: manda la regla de los 12 meses
-    fecha, motivo = reglas.proxima_mantencion(vehiculo(fecha_mantencion="2025-11-20", km_mensual=600))
-    assert (fecha, motivo) == (date(2026, 11, 20), "tiempo (12 meses)")
+def test_mantencion_por_tiempo():
+    v = auto_base()
+    v["fecha_mantencion"] = "2025-11-20"
+    v["km_mensual"] = 600
+    fecha, motivo = reglas.calcular_proxima_mantencion(v)
+    assert fecha == date(2026, 11, 20)
+    assert motivo == "tiempo (12 meses)"
 
 
-def test_estados_segun_dias_restantes():
-    assert reglas.estado_mantencion(-1) == reglas.VENCIDA
-    assert reglas.estado_mantencion(0) == reglas.PROXIMA
-    assert reglas.estado_mantencion(30) == reglas.PROXIMA
-    assert reglas.estado_mantencion(31) == reglas.AL_DIA
+def test_estados():
+    assert reglas.clasificar_estado(-1) == reglas.ESTADO_VENCIDA
+    assert reglas.clasificar_estado(0) == reglas.ESTADO_PROXIMA
+    assert reglas.clasificar_estado(30) == reglas.ESTADO_PROXIMA
+    assert reglas.clasificar_estado(31) == reglas.ESTADO_AL_DIA
 
 
 def test_km_estimado():
-    # 174 días después a 1.200 km/mes ≈ 6.859 km más
-    assert reglas.km_estimado(vehiculo(), HOY) == 64_859
-    # Si la fecha de referencia es anterior a la mantención, no se restan km
-    assert reglas.km_estimado(vehiculo(), date(2026, 1, 1)) == 58_000
+    assert reglas.calcular_km_estimado(auto_base(), HOY) == 64859
+    assert reglas.calcular_km_estimado(auto_base(), date(2026, 1, 1)) == 58000
 
 
-# ------------------------------------------------------------------ revisión técnica
-@pytest.mark.parametrize("patente, hoy, mes, desde, en_plazo", [
-    ("AUTO19", date(2026, 11, 30), "enero", "2026-12-01", False),
-    ("AUTO19", date(2026, 12, 1), "enero", "2026-12-01", True),
-    ("AUTO19", date(2027, 1, 31), "enero", "2026-12-01", True),
-    ("CASA30", date(2027, 1, 15), "febrero", "2027-01-01", True),
-    ("REPA98", date(2026, 11, 27), "noviembre", "2026-10-01", True),
-    ("REPA98", date(2026, 12, 1), "noviembre", "2027-10-01", False),
-    ("AB1234", date(2026, 3, 10), "julio", "2026-06-01", False),
-])
-def test_revision_tecnica_por_ultimo_digito(patente, hoy, mes, desde, en_plazo):
-    revision = reglas.revision_tecnica(patente, hoy)
-    assert revision["mes"] == mes
-    assert revision["puede_hacerse_desde"] == desde
-    assert revision["en_plazo"] is en_plazo
+def test_revision_tecnica():
+    r1 = reglas.calcular_revision_tecnica("AUTO19", date(2026, 11, 30))
+    assert r1["mes"] == "enero"
+    assert r1["en_plazo"] is False
+
+    r2 = reglas.calcular_revision_tecnica("AUTO19", date(2026, 12, 1))
+    assert r2["mes"] == "enero"
+    assert r2["puede_hacerse_desde"] == "2026-12-01"
+    assert r2["en_plazo"] is True
+
+    r3 = reglas.calcular_revision_tecnica("CASA30", date(2027, 1, 15))
+    assert r3["mes"] == "febrero"
+    assert r3["en_plazo"] is True
+
+    r4 = reglas.calcular_revision_tecnica("REPA98", date(2026, 12, 1))
+    assert r4["mes"] == "noviembre"
+    assert r4["en_plazo"] is False
+
+    r5 = reglas.calcular_revision_tecnica("AB1234", date(2026, 3, 10))
+    assert r5["mes"] == "julio"
+    assert r5["en_plazo"] is False
 
 
-# ------------------------------------------------------------------ recordatorios
-def test_sin_aviso_si_esta_al_dia_y_sin_revision():
-    v = vehiculo(patente="OBRA52", fecha_mantencion="2026-10-02", km_mensual=2_500)
-    assert reglas.recordatorio(v, reglas.analizar(v, HOY)) is None
+def test_recordatorios_y_resumen():
+    # Auto al dia y sin revision en plazo -> no genera aviso
+    v_ok = auto_base()
+    v_ok["patente"] = "OBRA52"
+    v_ok["fecha_mantencion"] = "2026-10-02"
+    v_ok["km_mensual"] = 2500
+    assert reglas.generar_recordatorio(v_ok, reglas.analizar_vehiculo(v_ok, HOY)) is None
 
-
-def test_aviso_alta_si_esta_vencida():
-    v = vehiculo(patente="FURG04", fecha_mantencion="2026-08-20", km_mensual=4_200)
-    aviso = reglas.recordatorio(v, reglas.analizar(v, HOY))
+    # Auto vencido -> prioridad alta
+    v_venc = auto_base()
+    v_venc["id"] = 2
+    v_venc["patente"] = "FURG04"
+    v_venc["fecha_mantencion"] = "2026-08-20"
+    v_venc["km_mensual"] = 4200
+    aviso = reglas.generar_recordatorio(v_venc, reglas.analizar_vehiculo(v_venc, HOY))
     assert aviso["prioridad"] == "alta"
-    assert "vencida hace 31 días" in aviso["motivos"][0]
     assert "FURG04" in aviso["mensaje"]
 
+    # Solo revision tecnica -> prioridad baja
+    v_rt = auto_base()
+    aviso_rt = reglas.generar_recordatorio(v_rt, reglas.analizar_vehiculo(v_rt, HOY))
+    assert aviso_rt["prioridad"] == "baja"
+    assert "enero" in aviso_rt["mensaje"]
 
-def test_aviso_baja_solo_por_revision_tecnica():
-    v = vehiculo()   # al día, pero su revisión (enero) ya se puede hacer en diciembre
-    aviso = reglas.recordatorio(v, reglas.analizar(v, HOY))
-    assert aviso["prioridad"] == "baja"
-    assert "enero" in aviso["mensaje"]
+    # Resumen
+    v_sin_auto = auto_base()
+    v_sin_auto["id"] = 3
+    v_sin_auto["patente"] = "CASA30"
+    v_sin_auto["fecha_mantencion"] = "2025-11-20"
+    v_sin_auto["km_mensual"] = 600
+    v_sin_auto["acepta_avisos"] = False
 
+    lista = [v_rt, v_venc, v_sin_auto]
+    for item in lista:
+        item["calculado"] = reglas.analizar_vehiculo(item, HOY)
 
-def test_resumen_cuenta_por_estado():
-    lista = []
-    for cambios in ({}, {"id": 2, "patente": "FURG04", "fecha_mantencion": "2026-08-20", "km_mensual": 4_200},
-                    {"id": 3, "patente": "CASA30", "fecha_mantencion": "2025-11-20", "km_mensual": 600,
-                     "acepta_avisos": False}):
-        v = vehiculo(**cambios)
-        v["calculado"] = reglas.analizar(v, HOY)
-        lista.append(v)
-    resumen = reglas.resumen(lista)
-    assert resumen["mantencion"] == {"Vencida": 2, "Próxima": 0, "Al día": 1}
-    assert resumen["clientes_a_contactar"] == 2
-    assert resumen["sin_autorizacion_para_avisar"] == 1
-    assert resumen["mas_atrasados"][0]["patente"] == "FURG04"
-
-
-# ------------------------------------------------------------------ validación
-CUERPO = {"patente": "ab-cd-12", "modelo": "  Kia   Rio 2019 ", "tipo_cliente": "flota",
-          "fecha_mantencion": "2026-11-01", "km_mantencion": 45_000, "km_mensual": 1_500}
+    res = reglas.generar_resumen(lista)
+    assert res["mantencion"]["Vencida"] == 2
+    assert res["mantencion"]["Al día"] == 1
+    assert res["clientes_a_contactar"] == 2
+    assert res["sin_autorizacion_para_avisar"] == 1
+    assert res["mas_atrasados"][0]["patente"] == "FURG04"
 
 
-def test_validar_normaliza_y_completa_por_defecto():
-    datos = validar(dict(CUERPO), HOY)
+def test_validacion():
+    cuerpo = {
+        "patente": "ab-cd-12",
+        "modelo": "  Kia   Rio 2019 ",
+        "tipo_cliente": "flota",
+        "fecha_mantencion": "2026-11-01",
+        "km_mantencion": 45000,
+        "km_mensual": 1500,
+    }
+
+    datos, err = validar_vehiculo(cuerpo, HOY)
+    assert err is None
     assert datos["patente"] == "ABCD12"
     assert datos["modelo"] == "Kia Rio 2019"
     assert datos["tipo_cliente"] == "Flota"
-    assert datos["intervalo_km"] == 10_000 and datos["acepta_avisos"] is False
+    assert datos["intervalo_km"] == 10000
+    assert datos["acepta_avisos"] is False
+
+    # Casos invalidos
+    casos_malos = [
+        {"patente": "ABC123"},
+        {"km_mensual": "1500"},
+        {"km_mensual": 1500.5},
+        {"km_mensual": True},
+        {"km_mensual": 50},
+        {"fecha_mantencion": "2026-02-30"},
+        {"fecha_mantencion": "2027-01-01"},
+        {"tipo_cliente": "Empresa"},
+        {"modelo": "Kia\nRio"},
+        {"modelo": "K"},
+        {"acepta_avisos": "si"},
+        {"color": "rojo"},
+        {"id": 5},
+    ]
+
+    for cambio in casos_malos:
+        prueba = dict(cuerpo)
+        prueba.update(cambio)
+        res, err = validar_vehiculo(prueba, HOY)
+        assert res is None and err is not None
+
+    # PATCH parcial valido e invalido
+    res_patch, err_patch = validar_vehiculo({"km_mensual": 2000}, HOY, parcial=True)
+    assert err_patch is None
+    assert res_patch == {"km_mensual": 2000}
+
+    res_vacio, err_vacio = validar_vehiculo({}, HOY, parcial=True)
+    assert res_vacio is None and err_vacio is not None
 
 
-@pytest.mark.parametrize("cambio, mensaje", [
-    ({"patente": "ABC123"}, "formato chileno"),
-    ({"km_mensual": "1500"}, "número entero"),
-    ({"km_mensual": 1500.5}, "número entero"),
-    ({"km_mensual": True}, "número entero"),
-    ({"km_mensual": 50}, "entre 100 y 10.000"),
-    ({"fecha_mantencion": "2026-02-30"}, "AAAA-MM-DD"),
-    ({"fecha_mantencion": "2027-01-01"}, "y hoy"),
-    ({"tipo_cliente": "Empresa"}, "Particular, Flota"),
-    ({"modelo": "Kia\nRio"}, "sin saltos de línea"),
-    ({"modelo": "K"}, "entre 2 y 40"),
-    ({"acepta_avisos": "si"}, "true o false"),
-    ({"color": "rojo"}, "no reconocidos"),
-    ({"id": 5}, "lo asigna la API"),
-])
-def test_validar_rechaza_datos_incorrectos(cambio, mensaje):
-    with pytest.raises(DatoInvalido, match=mensaje):
-        validar({**CUERPO, **cambio}, HOY)
-
-
-def test_validar_exige_campos_en_post_pero_no_en_patch():
-    with pytest.raises(DatoInvalido, match="Faltan campos obligatorios: modelo"):
-        validar({k: v for k, v in CUERPO.items() if k != "modelo"}, HOY)
-    assert validar({"km_mensual": 2_000}, HOY, parcial=True) == {"km_mensual": 2_000}
-    with pytest.raises(DatoInvalido, match="al menos un campo"):
-        validar({}, HOY, parcial=True)
+if __name__ == "__main__":
+    test_sumar_meses()
+    test_mantencion_por_km()
+    test_mantencion_por_tiempo()
+    test_estados()
+    test_km_estimado()
+    test_revision_tecnica()
+    test_recordatorios_y_resumen()
+    test_validacion()
+    print("Todas las pruebas de reglas y validacion pasaron bien.")

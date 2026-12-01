@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cliente web - API Recordatorios de Mantención</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f2f4f7;
+      color: #222;
+      font-size: 14px;
+    }
+    header {
+      background: #16325c;
+      color: #fff;
+      padding: 16px 24px;
+    }
+    header h1 { margin: 0 0 4px; font-size: 20px; }
+    header p { margin: 0; font-size: 13px; color: #d5e1f2; }
+
+    .contenedor {
+      max-width: 1150px;
+      margin: 20px auto;
+      padding: 0 16px 40px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 310px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .grid > div {
+      min-width: 0;
+    }
+    .caja {
+      background: #fff;
+      border: 1px solid #d9dfe7;
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .caja h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      color: #16325c;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 6px;
+    }
+    label {
+      display: block;
+      font-weight: bold;
+      margin-top: 8px;
+      margin-bottom: 3px;
+      font-size: 13px;
+    }
+    input[type="text"], input[type="url"], input[type="date"], input[type="number"], select {
+      width: 100%;
+      padding: 7px 8px;
+      border: 1px solid #c5cdd8;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .check-linea {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      font-weight: normal;
+    }
+    .check-linea input { width: auto; }
+
+    button {
+      margin-top: 10px;
+      padding: 7px 12px;
+      border: 1px solid #16325c;
+      background: #16325c;
+      color: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover { opacity: 0.9; }
+    button.sec {
+      background: #fff;
+      color: #16325c;
+    }
+    button.rojo {
+      background: #fff;
+      color: #b42318;
+      border-color: #b42318;
+    }
+    button.chico {
+      margin-top: 0;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .resumen-bar {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid #dde3ec;
+      border-radius: 4px;
+      padding: 8px 12px;
+      min-width: 120px;
+    }
+    .kpi span { display: block; font-size: 12px; color: #555; }
+    .kpi strong { font-size: 20px; color: #16325c; }
+
+    .filtros {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      margin-bottom: 10px;
+    }
+    .filtros > div { min-width: 140px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid #e5e9f0;
+      vertical-align: top;
+    }
+    th {
+      background: #f7f9fb;
+      color: #444;
+      font-size: 12px;
+    }
+    .tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .tag-vencida { background: #fdecea; color: #b42318; }
+    .tag-proxima { background: #fff3df; color: #9a5b00; }
+    .tag-aldia { background: #e5f5ec; color: #17784a; }
+
+    .aviso-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 10px;
+      margin-bottom: 8px;
+      background: #fafbfd;
+    }
+    .aviso-msg {
+      background: #edf2f9;
+      padding: 6px 8px;
+      border-radius: 4px;
+      margin-top: 6px;
+      font-size: 13px;
+    }
+    .msg-ok { color: #17784a; font-weight: bold; margin-top: 8px; }
+    .msg-err { color: #b42318; font-weight: bold; margin-top: 8px; }
+
+    pre#consola {
+      background: #111827;
+      color: #e5e7eb;
+      padding: 12px;
+      border-radius: 4px;
+      max-height: 260px;
+      overflow: auto;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .acciones-celda {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Cliente web - API de Recordatorios de Mantención</h1>
+  <p>Esta página no guarda datos: todo se pide y se envía a la API en Cloudflare usando fetch().</p>
+</header>
+
+<div class="contenedor">
+  <div class="grid">
+    <div>
+      <div class="caja">
+        <h2>1. Dirección de la API</h2>
+        <label for="url-api">URL base (sin / al final)</label>
+        <input id="url-api" type="url" value="https://solemne3-api-mantenciones.germanmateo2004-3.workers.dev">
+        <label for="fecha-ref">Fecha de referencia (opcional)</label>
+        <input id="fecha-ref" type="date">
+        <button type="button" onclick="cargarTodo()">Cargar datos (GET)</button>
+        <div id="estado-api"></div>
+      </div>
+
+      <div class="caja">
+        <h2 id="titulo-form">2. Nuevo vehículo</h2>
+        <form id="form-vehiculo" onsubmit="guardarVehiculo(event)">
+          <input type="hidden" id="v-id">
+
+          <label for="v-patente">Patente</label>
+          <input id="v-patente" type="text" placeholder="ABCD12" maxlength="8" required>
+
+          <label for="v-modelo">Modelo</label>
+          <input id="v-modelo" type="text" placeholder="Toyota Yaris 2018" maxlength="40" required>
+
+          <label for="v-tipo">Tipo de cliente</label>
+          <select id="v-tipo">
+            <option value="Particular">Particular</option>
+            <option value="Flota">Flota</option>
+          </select>
+
+          <label for="v-fecha">Fecha última mantención</label>
+          <input id="v-fecha" type="date" required>
+
+          <label for="v-km">Km en esa mantención</label>
+          <input id="v-km" type="number" min="0" max="999999" required>
+
+          <label for="v-km-mes">Km que recorre al mes</label>
+          <input id="v-km-mes" type="number" min="100" max="10000" required>
+
+          <label for="v-intervalo">Intervalo de mantención (km)</label>
+          <input id="v-intervalo" type="number" min="5000" max="30000" value="10000">
+
+          <label class="check-linea">
+            <input id="v-avisos" type="checkbox">
+            Acepta recibir avisos por WhatsApp
+          </label>
+
+          <button type="submit" id="btn-guardar">Crear (POST)</button>
+          <button type="button" class="sec" id="btn-cancelar" style="display:none" onclick="cancelarEdicion()">Cancelar</button>
+          <div id="msg-form"></div>
+        </form>
+      </div>
+    </div>
+
+    <div>
+      <div class="caja">
+        <h2>3. Resumen y vehículos registrados</h2>
+        <div class="resumen-bar">
+          <div class="kpi"><span>Vencidas</span><strong id="k-vencida">-</strong></div>
+          <div class="kpi"><span>Próximas (30d)</span><strong id="k-proxima">-</strong></div>
+          <div class="kpi"><span>Al día</span><strong id="k-aldia">-</strong></div>
+          <div class="kpi"><span>Rev. técnica</span><strong id="k-rt">-</strong></div>
+        </div>
+
+        <div class="filtros">
+          <div>
+            <label for="f-estado">Filtrar por estado</label>
+            <select id="f-estado" onchange="cargarVehiculos()">
+              <option value="">Todos</option>
+              <option value="vencida">Vencida</option>
+              <option value="proxima">Próxima</option>
+              <option value="al-dia">Al día</option>
+            </select>
+          </div>
+          <div>
+            <label for="f-tipo">Tipo de cliente</label>
+            <select id="f-tipo" onchange="cargarVehiculos()">
+              <option value="">Todos</option>
+              <option value="Particular">Particular</option>
+              <option value="Flota">Flota</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Patente</th>
+                <th>Modelo</th>
+                <th>Estado</th>
+                <th>Próxima mantención</th>
+                <th>Rev. técnica</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-body">
+              <tr><td colspan="7">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="caja">
+    <h2>4. A quién avisar (GET /recordatorios)</h2>
+    <div id="lista-avisos">Cargando...</div>
+  </div>
+
+  <div class="caja">
+    <h2>5. Consola HTTP</h2>
+    <pre id="consola"></pre>
+  </div>
+</div>
+
+<script>
+const URL_POR_DEFECTO = "https://solemne3-api-mantenciones.germanmateo2004-3.workers.dev";
+let listaActual = [];
+
+function obtenerUrl() {
+  return document.getElementById("url-api").value.trim().replace(/\/+$/, "");
+}
+
+function escapar(texto) {
+  return String(texto == null ? "" : texto)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function logConsola(metodo, ruta, cuerpo, estado, respuesta) {
+  const pre = document.getElementById("consola");
+  const hora = new Date().toLocaleTimeString("es-CL");
+  let bloque = "[" + hora + "] " + metodo + " " + ruta + " -> " + estado + "\n";
+  if (cuerpo) {
+    bloque += "  enviado: " + JSON.stringify(cuerpo) + "\n";
+  }
+  if (respuesta) {
+    let txt = JSON.stringify(respuesta);
+    if (txt.length > 450) txt = txt.slice(0, 450) + "...";
+    bloque += "  respuesta: " + txt + "\n";
+  }
+  pre.textContent = bloque + "\n" + pre.textContent;
+}
+
+async function pedirApi(metodo, ruta, cuerpo) {
+  const opciones = { method: metodo, headers: {} };
+  if (cuerpo !== undefined) {
+    opciones.headers["Content-Type"] = "application/json";
+    opciones.body = JSON.stringify(cuerpo);
+  }
+  const resp = await fetch(obtenerUrl() + ruta, opciones);
+  const texto = await resp.text();
+  let datos = null;
+  try {
+    datos = texto ? JSON.parse(texto) : null;
+  } catch (e) {
+    datos = { raw: texto };
+  }
+  logConsola(metodo, ruta, cuerpo, resp.status, datos);
+  if (!resp.ok) {
+    throw new Error((datos && datos.error) ? datos.error : ("Error HTTP " + resp.status));
+  }
+  return datos;
+}
+
+function queryFecha(sep) {
+  const f = document.getElementById("fecha-ref").value;
+  return f ? (sep + "fecha=" + f) : "";
+}
+
+async function cargarResumen() {
+  const r = await pedirApi("GET", "/resumen" + queryFecha("?"));
+  document.getElementById("k-vencida").textContent = r.mantencion["Vencida"];
+  document.getElementById("k-proxima").textContent = r.mantencion["Próxima"];
+  document.getElementById("k-aldia").textContent = r.mantencion["Al día"];
+  document.getElementById("k-rt").textContent = r.revision_tecnica_en_plazo;
+}
+
+async function cargarVehiculos() {
+  const params = new URLSearchParams();
+  const est = document.getElementById("f-estado").value;
+  const tipo = document.getElementById("f-tipo").value;
+  const f = document.getElementById("fecha-ref").value;
+  if (est) params.set("estado", est);
+  if (tipo) params.set("tipo_cliente", tipo);
+  if (f) params.set("fecha", f);
+
+  const ruta = "/vehiculos" + (params.toString() ? "?" + params.toString() : "");
+  const r = await pedirApi("GET", ruta);
+  listaActual = r.vehiculos;
+
+  const tbody = document.getElementById("tabla-body");
+  if (listaActual.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7">No hay vehículos con ese filtro.</td></tr>';
+    return;
+  }
+
+  let html = "";
+  for (const v of listaActual) {
+    const c = v.calculado;
+    const prox = c.proxima_mantencion;
+    const rt = c.revision_tecnica;
+    let clase = "tag-aldia";
+    if (c.estado === "Vencida") clase = "tag-vencida";
+    else if (c.estado === "Próxima") clase = "tag-proxima";
+
+    html += "<tr>" +
+      "<td>" + v.id + "</td>" +
+      "<td><strong>" + escapar(v.patente) + "</strong><br><small>" + escapar(v.tipo_cliente) + "</small></td>" +
+      "<td>" + escapar(v.modelo) + "<br><small>" + v.km_mensual + " km/mes</small></td>" +
+      '<td><span class="tag ' + clase + '">' + escapar(c.estado) + "</span></td>" +
+      "<td>" + escapar(prox.fecha) + "<br><small>" + prox.km + " km (" + escapar(prox.por) + ")</small></td>" +
+      "<td>" + escapar(rt.mes) + (rt.en_plazo ? " (en plazo)" : "") + "</td>" +
+      '<td><div class="acciones-celda">' +
+        '<button type="button" class="sec chico" onclick="mantencionHecha(' + v.id + ')">Mantención</button>' +
+        '<button type="button" class="sec chico" onclick="editarVehiculo(' + v.id + ')">Editar</button>' +
+        '<button type="button" class="rojo chico" onclick="eliminarVehiculo(' + v.id + ')">Eliminar</button>' +
+      "</div></td>" +
+    "</tr>";
+  }
+  tbody.innerHTML = html;
+}
+
+async function cargarAvisos() {
+  const r = await pedirApi("GET", "/recordatorios" + queryFecha("?"));
+  const div = document.getElementById("lista-avisos");
+  if (r.recordatorios.length === 0) {
+    div.innerHTML = "<p>No hay avisos pendientes para esta fecha.</p>";
+    return;
+  }
+  let html = "";
+  for (const a of r.recordatorios) {
+    html += '<div class="aviso-item">' +
+      "<strong>" + escapar(a.patente) + "</strong> - " + escapar(a.modelo) +
+      " (" + escapar(a.tipo_cliente) + ") - Prioridad: <strong>" + escapar(a.prioridad) + "</strong>" +
+      "<div>" + a.motivos.map(escapar).join("<br>") + "</div>" +
+      '<div class="aviso-msg">' + escapar(a.mensaje) + "</div>" +
+    "</div>";
+  }
+  if (r.sin_autorizacion && r.sin_autorizacion.total > 0) {
+    const pats = r.sin_autorizacion.vehiculos.map(v => escapar(v.patente)).join(", ");
+    html += "<p><small>Sin autorización para avisos (" + r.sin_autorizacion.total + "): " + pats + "</small></p>";
+  }
+  div.innerHTML = html;
+}
+
+async function cargarTodo() {
+  const estado = document.getElementById("estado-api");
+  estado.className = "";
+  estado.textContent = "Conectando...";
+  try {
+    await cargarResumen();
+    await cargarVehiculos();
+    await cargarAvisos();
+    estado.className = "msg-ok";
+    estado.textContent = "Conectado correctamente.";
+  } catch (e) {
+    estado.className = "msg-err";
+    estado.textContent = "Error: " + e.message;
+  }
+}
+
+async function guardarVehiculo(evento) {
+  evento.preventDefault();
+  const id = document.getElementById("v-id").value;
+  const msg = document.getElementById("msg-form");
+  const datos = {
+    patente: document.getElementById("v-patente").value.trim(),
+    modelo: document.getElementById("v-modelo").value.trim(),
+    tipo_cliente: document.getElementById("v-tipo").value,
+    fecha_mantencion: document.getElementById("v-fecha").value,
+    km_mantencion: Number(document.getElementById("v-km").value),
+    km_mensual: Number(document.getElementById("v-km-mes").value),
+    intervalo_km: Number(document.getElementById("v-intervalo").value),
+    acepta_avisos: document.getElementById("v-avisos").checked
+  };
+
+  try {
+    if (id) {
+      await pedirApi("PUT", "/vehiculos/" + id, datos);
+      msg.className = "msg-ok";
+      msg.textContent = "Vehículo " + id + " actualizado.";
+    } else {
+      const nuevo = await pedirApi("POST", "/vehiculos", datos);
+      msg.className = "msg-ok";
+      msg.textContent = "Vehículo creado con id " + nuevo.id + ".";
+    }
+    cancelarEdicion();
+    await cargarTodo();
+  } catch (e) {
+    msg.className = "msg-err";
+    msg.textContent = e.message;
+  }
+}
+
+function editarVehiculo(id) {
+  const v = listaActual.find(x => x.id === id);
+  if (!v) return;
+  document.getElementById("v-id").value = v.id;
+  document.getElementById("v-patente").value = v.patente;
+  document.getElementById("v-modelo").value = v.modelo;
+  document.getElementById("v-tipo").value = v.tipo_cliente;
+  document.getElementById("v-fecha").value = v.fecha_mantencion;
+  document.getElementById("v-km").value = v.km_mantencion;
+  document.getElementById("v-km-mes").value = v.km_mensual;
+  document.getElementById("v-intervalo").value = v.intervalo_km;
+  document.getElementById("v-avisos").checked = v.acepta_avisos;
+
+  document.getElementById("titulo-form").textContent = "2. Editar vehículo " + v.id;
+  document.getElementById("btn-guardar").textContent = "Guardar cambios (PUT)";
+  document.getElementById("btn-cancelar").style.display = "inline-block";
+}
+
+function cancelarEdicion() {
+  document.getElementById("form-vehiculo").reset();
+  document.getElementById("v-id").value = "";
+  document.getElementById("v-intervalo").value = "10000";
+  document.getElementById("titulo-form").textContent = "2. Nuevo vehículo";
+  document.getElementById("btn-guardar").textContent = "Crear (POST)";
+  document.getElementById("btn-cancelar").style.display = "none";
+}
+
+async function mantencionHecha(id) {
+  const v = listaActual.find(x => x.id === id);
+  if (!v) return;
+  const kmTxt = prompt("Ingresa el kilometraje actual del vehículo " + v.patente + ":", v.calculado.km_estimado_hoy);
+  if (kmTxt === null) return;
+  const km = Number(kmTxt);
+  const hoy = new Date();
+  const fecha = new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  try {
+    await pedirApi("PATCH", "/vehiculos/" + id, { fecha_mantencion: fecha, km_mantencion: km });
+    await cargarTodo();
+  } catch (e) {
+    alert("Error: " + e.message);
+  }
+}
+
+async function eliminarVehiculo(id) {
+  if (!confirm("¿Seguro que quieres eliminar el vehículo " + id + "?")) return;
+  try {
+    await pedirApi("DELETE", "/vehiculos/" + id);
+    await cargarTodo();
+  } catch (e) {
+    alert("Error: " + e.message);
+  }
+}
+
+document.getElementById("url-api").value = URL_POR_DEFECTO;
+cargarTodo();
+</script>
+</body>
+</html>
