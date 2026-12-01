@@ -274,6 +274,36 @@ Invoke-RestMethod "$api/vehiculos/$id" -Method Put -Body $completo -ContentType 
 
 Respuesta `200`: devuelve el vehículo actualizado y recalcula la próxima mantención para `2027-02-23`.
 
+```json
+{
+  "id": 9,
+  "patente": "KIAR10",
+  "modelo": "Kia Rio 5 2019",
+  "tipo_cliente": "Flota",
+  "fecha_mantencion": "2026-11-20",
+  "km_mantencion": 45000,
+  "km_mensual": 3200,
+  "intervalo_km": 10000,
+  "acepta_avisos": true,
+  "calculado": {
+    "km_estimado_hoy": 46156,
+    "proxima_mantencion": {
+      "fecha": "2027-02-23",
+      "km": 55000,
+      "por": "kilometraje",
+      "dias_restantes": 84
+    },
+    "estado": "Al día",
+    "revision_tecnica": {
+      "mes": "febrero",
+      "puede_hacerse_desde": "2027-01-01",
+      "plazo_hasta": "2027-02-28",
+      "en_plazo": false
+    }
+  }
+}
+```
+
 ### PATCH - Modificar solo algunos campos
 
 ```powershell
@@ -281,6 +311,36 @@ Invoke-RestMethod "$api/vehiculos/$id" -Method Patch -Body '{"km_mensual": 4500}
 ```
 
 Respuesta `200`: mantiene el resto de los campos intactos, cambia `km_mensual` a `4500` y recalcula la fecha de mantención a `2027-01-27`.
+
+```json
+{
+  "id": 9,
+  "patente": "KIAR10",
+  "modelo": "Kia Rio 5 2019",
+  "tipo_cliente": "Flota",
+  "fecha_mantencion": "2026-11-20",
+  "km_mantencion": 45000,
+  "km_mensual": 4500,
+  "intervalo_km": 10000,
+  "acepta_avisos": true,
+  "calculado": {
+    "km_estimado_hoy": 46626,
+    "proxima_mantencion": {
+      "fecha": "2027-01-27",
+      "km": 55000,
+      "por": "kilometraje",
+      "dias_restantes": 57
+    },
+    "estado": "Al día",
+    "revision_tecnica": {
+      "mes": "febrero",
+      "puede_hacerse_desde": "2027-01-01",
+      "plazo_hasta": "2027-02-28",
+      "en_plazo": false
+    }
+  }
+}
+```
 
 ### DELETE - Eliminar un vehículo
 
